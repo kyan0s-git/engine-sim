@@ -1,0 +1,197 @@
+// 125 cc single cylinder two-stroke kart engine: reed valve, crankcase
+// scavenging, exhaust power valve and expansion chamber. Bore and stroke are
+// those of a common kart engine; ports and pipe are estimates tuned to give
+// about 22 N m at 9000 rpm.
+import "engine_sim.mr"
+
+units units()
+constants constants()
+impulse_response_library ir_lib()
+
+private node wires {
+    output wire1: ignition_wire();
+}
+
+private node ignition {
+    input wires;
+    input timing_curve;
+    input rev_limit;
+    alias output __out:
+        ignition_module(timing_curve: timing_curve, rev_limit: rev_limit)
+            .connect_wire(wires.wire1, 0.0 * units.deg)
+            .connect_wire(wires.wire1, 360.0 * units.deg);
+}
+
+public node kart_125 {
+    alias output __out: engine;
+
+    // Faster flame than the default, for the small and turbulent chamber
+    function flame(5.0)
+    flame
+        .add_sample(0.0, 2.1 * 3.0)
+        .add_sample(5.0, 2.1 * 7.5)
+        .add_sample(10.0, 2.1 * 15.0)
+        .add_sample(15.0, 2.1 * 22.5)
+        .add_sample(20.0, 2.1 * 30.0)
+        .add_sample(25.0, 2.1 * 37.5)
+        .add_sample(30.0, 2.1 * 45.0)
+        .add_sample(35.0, 2.1 * 52.5)
+        .add_sample(40.0, 2.1 * 60.0)
+        .add_sample(45.0, 2.1 * 67.5)
+
+    engine engine(
+        name: "125cc Two-Stroke Kart",
+        starter_torque: 50 * units.lb_ft,
+        starter_speed: 1500 * units.rpm,
+        redline: 14500 * units.rpm,
+        fuel: fuel(turbulence_to_flame_speed_ratio: flame, max_burning_efficiency: 1.0, max_turbulence_effect: 2.0),
+        hf_gain: 0.0005,
+        noise: 0.25,
+        jitter: 0.3,
+        simulation_frequency: 30000,
+        friction_model: "chen_flynn",
+        chen_flynn_constant: 0.35 * units.bar,
+        chen_flynn_peak_pressure: 0.005,
+        chen_flynn_piston_speed: 0.06 * units.bar / (units.m / units.sec),
+        chen_flynn_piston_speed_squared: 0.0
+    )
+    wires wires()
+
+    crankshaft c0(
+        throw: 54.5 * units.mm / 2,
+        flywheel_mass: 1 * units.kg,
+        mass: 2 * units.kg,
+        friction_torque: 1.0 * units.lb_ft,
+        moment_of_inertia: 0.01,
+        position_x: 0.0,
+        position_y: 0.0,
+        tdc: constants.pi / 2
+    )
+    rod_journal rj0(angle: 0.0)
+    c0.add_rod_journal(rj0)
+    engine.add_crankshaft(c0)
+
+    piston_parameters piston_params(
+        mass: 120 * units.g,
+        compression_height: 25.0 * units.mm,
+        wrist_pin_position: 0.0,
+        displacement: 0.0
+    )
+    connecting_rod_parameters cr_params(
+        mass: 120 * units.g,
+        moment_of_inertia: 0.0005,
+        center_of_mass: 0.0,
+        length: 105 * units.mm
+    )
+    cylinder_bank_parameters bank_params(
+        bore: 54 * units.mm,
+        deck_height: (54.5 / 2 + 105 + 25.0) * units.mm
+    )
+    intake intake(
+        plenum_volume: 1.0 * units.L,
+        plenum_cross_section_area: 10.0 * units.cm2,
+        intake_flow_rate: k_carb(120),
+        idle_flow_rate: k_carb(0.0),
+        idle_throttle_plate_position: 0.985,
+        velocity_decay: 0.5
+    )
+    exhaust_system_parameters es_params(
+        outlet_flow_rate: k_carb(500),
+        primary_tube_length: 12 * units.inch,
+        primary_flow_rate: k_carb(600),
+        velocity_decay: 0.5,
+        volume: 5.0 * units.L
+    )
+    exhaust_system exhaust0(
+        es_params,
+        audio_volume: 1.0,
+        impulse_response: ir_lib.real_engine_1
+    )
+
+    // The cylinder head needs camshafts, but the ports replace the valves
+    harmonic_cam_lobe unused_exhaust_lobe(duration_at_50_thou: 230 * units.deg, gamma: 0.7, lift: 330 * units.thou, steps: 200)
+    harmonic_cam_lobe unused_intake_lobe(duration_at_50_thou: 230 * units.deg, gamma: 1.1, lift: 330 * units.thou, steps: 200)
+    camshaft_parameters cam_params(advance: 0.0 * units.deg, base_radius: 500 * units.thou)
+
+    cylinder_bank b0(bank_params, angle: 0.0)
+    b0
+        .add_cylinder(
+            piston: piston(piston_params, blowby: k_28inH2O(0.02)),
+            connecting_rod: connecting_rod(cr_params),
+            rod_journal: rj0,
+            intake: intake,
+            exhaust_system: exhaust0,
+            ignition_wire: wires.wire1
+        )
+    engine.add_cylinder_bank(b0)
+    camshaft exhaust_cam_0(cam_params, lobe_profile: unused_exhaust_lobe)
+    exhaust_cam_0.add_lobe(0.0 * units.deg + 265 * units.deg)
+    camshaft intake_cam_0(cam_params, lobe_profile: unused_intake_lobe)
+    intake_cam_0.add_lobe(0.0 * units.deg + 470 * units.deg)
+    b0.set_cylinder_head(
+        generic_small_engine_head(
+            chamber_volume: 10.5 * units.cc,
+            intake_camshaft: intake_cam_0,
+            exhaust_camshaft: exhaust_cam_0,
+            flow_attenuation: 4.0,
+            intake_runner_cross_section_area: 20 * units.cm2,
+            exhaust_runner_cross_section_area: 20 * units.cm2
+        )
+    )
+    engine.add_two_stroke(
+        two_stroke(
+            exhaust_port_opens: 92 * units.deg,
+            transfer_port_opens: 108 * units.deg,
+            power_valve_speed: 7500 * units.rpm,
+            power_valve_height: 1.6 * units.mm,
+            crankcase_compression: 1.34,
+            scavenging: 0.78,
+            header_length: 217 * units.mm,
+            diffuser_length: 287 * units.mm,
+            baffle_length: 346 * units.mm,
+            stinger_diameter: 21.2 * units.mm,
+            radiation: 0.3,
+            silencer_cutoff: 9000,
+            intake_sound: 2.5
+        )
+    )
+
+    function timing_curve(1000 * units.rpm)
+    timing_curve
+        .add_sample(0 * units.rpm, 8 * units.deg)
+        .add_sample(1000 * units.rpm, 12 * units.deg)
+        .add_sample(2000 * units.rpm, 16 * units.deg)
+        .add_sample(3000 * units.rpm, 20 * units.deg)
+        .add_sample(4000 * units.rpm, 22 * units.deg)
+        .add_sample(5000 * units.rpm, 23 * units.deg)
+        .add_sample(6000 * units.rpm, 24 * units.deg)
+        .add_sample(7000 * units.rpm, 24 * units.deg)
+        .add_sample(8000 * units.rpm, 24 * units.deg)
+        .add_sample(9000 * units.rpm, 23 * units.deg)
+        .add_sample(10000 * units.rpm, 22 * units.deg)
+        .add_sample(11000 * units.rpm, 20 * units.deg)
+        .add_sample(12000 * units.rpm, 18 * units.deg)
+        .add_sample(13000 * units.rpm, 16 * units.deg)
+        .add_sample(14000 * units.rpm, 14 * units.deg)
+        .add_sample(15000 * units.rpm, 12 * units.deg)
+        .add_sample(16000 * units.rpm, 12 * units.deg)
+
+    engine.add_ignition_module(ignition(wires: wires, timing_curve: timing_curve, rev_limit: 16000 * units.rpm))
+}
+
+private node gearbox {
+    alias output __out: transmission;
+    transmission transmission(max_clutch_torque: 50 * units.lb_ft)
+    transmission.add_gear(1.0)
+}
+
+private node kart {
+    alias output __out:
+        vehicle(mass: 170 * units.kg, drag_coefficient: 0.7, cross_sectional_area: 0.6 * units.m2, diff_ratio: 6.0, tire_radius: 140 * units.mm, rolling_resistance: 40 * units.N);
+}
+
+public node main {
+    run(engine: kart_125(), transmission: gearbox(), vehicle: kart())
+}
+
+main()

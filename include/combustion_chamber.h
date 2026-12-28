@@ -10,6 +10,7 @@
 #include "fuel.h"
 
 class Engine;
+class TwoStroke;
 class CombustionChamber : public atg_scs::ForceGenerator {
     public:
         struct Parameters {
@@ -108,6 +109,12 @@ class CombustionChamber : public atg_scs::ForceGenerator {
         void initialize(const Parameters &params);
         void destroy();
         void setEngine(Engine *engine) { m_engine = engine; }
+
+        // Crankcase scavenging and ports instead of valves; must be set before
+        // initialize()
+        void setTwoStroke(TwoStroke *twoStroke) { m_twoStroke = twoStroke; }
+        TwoStroke *getTwoStroke() const { return m_twoStroke; }
+
         virtual void apply(atg_scs::SystemState *system) override;
 
         CylinderHead *getCylinderHead() const { return m_head; }
@@ -175,6 +182,7 @@ class CombustionChamber : public atg_scs::ForceGenerator {
 
     protected:
         double calculateFrictionForce(double v) const;
+        double pistonDepth(double volume) const;
         void updateCycleStates();
 
         // Uniform random number in [0, 1]
@@ -274,6 +282,7 @@ class CombustionChamber : public atg_scs::ForceGenerator {
         Piston *m_piston;
         CylinderHead *m_head;
         Engine *m_engine;
+        TwoStroke *m_twoStroke = nullptr;
         Fuel *m_fuel;
 };
 

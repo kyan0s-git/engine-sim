@@ -63,6 +63,8 @@ void es_script::LanguageRules::registerBuiltinNodeTypes() {
     registerBuiltinType<piranha::ChannelNode>(
         "__engine_sim__forced_induction_channel", &es_script::ObjectChannel::ForcedInductionChannel);
     registerBuiltinType<piranha::ChannelNode>(
+        "__engine_sim__two_stroke_channel", &es_script::ObjectChannel::TwoStrokeChannel);
+    registerBuiltinType<piranha::ChannelNode>(
         "__engine_sim__ignition_wire_channel", &es_script::ObjectChannel::IgnitionWireChannel);
     registerBuiltinType<piranha::ChannelNode>(
         "__engine_sim__fuel_channel", &es_script::ObjectChannel::FuelChannel);
@@ -148,6 +150,7 @@ void es_script::LanguageRules::registerBuiltinNodeTypes() {
     registerBuiltinType<ConnectIgnitionWireNode>("__engine_sim__connect_ignition_wire");
     registerBuiltinType<AddIgnitionModuleNode>("__engine_sim__add_ignition_module");
     registerBuiltinType<AddForcedInductionNode>("__engine_sim__add_forced_induction");
+    registerBuiltinType<AddTwoStrokeNode>("__engine_sim__add_two_stroke");
     registerBuiltinType<k_28inH2ONode>("__engine_sim__k_28inH2O");
     registerBuiltinType<k_32inH2ONode>("__engine_sim__k_32inH2O");
     registerBuiltinType<k_CarbNode>("__engine_sim__k_carb");
@@ -174,6 +177,7 @@ void es_script::LanguageRules::registerBuiltinNodeTypes() {
     registerBuiltinType<IntakeNode>("__engine_sim__intake");
     registerBuiltinType<IgnitionModuleNode>("__engine_sim__ignition_module");
     registerBuiltinType<ForcedInductionNode>("__engine_sim__forced_induction");
+    registerBuiltinType<TwoStrokeNode>("__engine_sim__two_stroke");
     registerBuiltinType<IgnitionWireNode>("__engine_sim__ignition_wire");
     registerBuiltinType<FuelNode>("__engine_sim__fuel");
     registerBuiltinType<ImpulseResponseNode>("__engine_sim__impulse_response");

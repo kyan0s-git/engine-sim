@@ -88,6 +88,7 @@ add_library(engine-sim STATIC
     src/engine_metrics.cpp
     src/exhaust_system.cpp
     src/forced_induction.cpp
+    src/two_stroke.cpp
     src/feedback_comb_filter.cpp
     src/filter.cpp
     src/fuel.cpp
@@ -144,6 +145,7 @@ add_library(engine-sim STATIC
     include/engine_metrics.h
     include/exhaust_system.h
     include/forced_induction.h
+    include/two_stroke.h
     include/ecu.h
     include/feedback_comb_filter.h
     include/filter.h
@@ -218,6 +220,7 @@ if (PIRANHA_ENABLED)
         scripting/include/engine_context.h
         scripting/include/engine_node.h
         scripting/include/forced_induction_node.h
+        scripting/include/two_stroke_node.h
         scripting/include/engine_sim.h
         scripting/include/exhaust_system_node.h
         scripting/include/function_node.h
@@ -480,6 +483,7 @@ if (ENGINE_SIM_BUILD_TESTS)
         test/function_test.cpp
         test/synthesizer_tests.cpp
         test/thermodynamics_tests.cpp
+        test/two_stroke_tests.cpp
         test/updater_tests.cpp
         test/wankel_tests.cpp
     )

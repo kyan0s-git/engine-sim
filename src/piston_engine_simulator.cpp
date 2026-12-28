@@ -3,6 +3,7 @@
 #include "../include/constants.h"
 #include "../include/ignition_module.h"
 #include "../include/intake.h"
+#include "../include/two_stroke.h"
 #include "../include/units.h"
 
 #include <algorithm>
@@ -474,6 +475,9 @@ void PistonEngineSimulator::writeToSynthesizer() {
                 1.0 * (chamber->m_exhaustRunnerAndPrimary.pressure() - units::pressure(1.0, units::atm))
                 + 0.1 * chamber->m_exhaustRunnerAndPrimary.dynamicPressure(1.0, 0.0)
                 + 0.1 * chamber->m_exhaustRunnerAndPrimary.dynamicPressure(-1.0, 0.0));
+        if (const TwoStroke *twoStroke = chamber->getTwoStroke()) {
+            exhaustFlow = attenuation_3 * 1600 * twoStroke->soundPressure();
+        }
 
         const double delayedExhaustPulse =
             m_delayFilters[i].fast_f(exhaustFlow);
@@ -539,7 +543,8 @@ void PistonEngineSimulator::writeToSynthesizer() {
     engineAux[2] = lifted
         ? std::clamp((rpm - 1.6 * idle) / std::max(0.25 * units::toRpm(m_engine->getRedline()), 500.0), 0.0, 1.0)
         : 0.0;
-    engineAux[3] = rpm / 60.0 * std::max(cylinderCount, 1) / 2.0;
+    const bool twoStroke = cylinderCount > 0 && m_engine->getChamber(0)->getTwoStroke() != nullptr;
+    engineAux[3] = rpm / 60.0 * std::max(cylinderCount, 1) / (twoStroke ? 1.0 : 2.0);
 
     synthesizer().writeInput(m_exhaustFlowStagingBuffer);
 }

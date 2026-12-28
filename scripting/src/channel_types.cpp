@@ -24,3 +24,4 @@ DEFINE_CHANNEL(ThrottleChannel);
 DEFINE_CHANNEL(WankelRotorChannel);
 DEFINE_CHANNEL(WankelPeripheralPortChannel);
 DEFINE_CHANNEL(ForcedInductionChannel);
+DEFINE_CHANNEL(TwoStrokeChannel);
