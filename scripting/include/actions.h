@@ -428,6 +428,30 @@ namespace es_script {
         EngineNode *m_engine = nullptr;
     };
 
+    class AddTwoStrokeNode : public Node {
+    public:
+        AddTwoStrokeNode() { /* void */ }
+        virtual ~AddTwoStrokeNode() { /* void */ }
+
+    protected:
+        virtual void registerInputs() {
+            addInput("engine", &m_engine, InputTarget::Type::Object);
+            addInput("two_stroke", &m_twoStroke, InputTarget::Type::Object);
+
+            Node::registerInputs();
+        }
+
+        virtual void _evaluate() {
+            readAllInputs();
+
+            m_engine->addTwoStroke(m_twoStroke);
+        }
+
+    protected:
+        TwoStrokeNode *m_twoStroke = nullptr;
+        EngineNode *m_engine = nullptr;
+    };
+
     class AddIgnitionModuleNode : public Node {
     public:
         AddIgnitionModuleNode() { /* void */ }

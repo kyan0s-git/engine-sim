@@ -11,6 +11,7 @@ Engines, vehicles, transmissions and themes are described with *Piranha*, a smal
 - [Simulation quality and audio settings](#simulation-quality-and-audio-settings)
 - [Vehicle and transmission](#vehicle-and-transmission)
 - [Rotary (Wankel) engines](#rotary-wankel-engines)
+- [Two-stroke engines](#two-stroke-engines)
 - [Themes](#themes)
 - [Testing scripts](#testing-scripts)
 
@@ -303,6 +304,37 @@ How rotary engines are modeled:
 - A full cycle takes three crankshaft revolutions (`3 * 360 * units.deg`). Each rotor has one spark plug that fires once per revolution and ignites whichever face is passing it, so connect each rotor's wire three times, 360 degrees apart. With rotors 180 degrees apart on the shaft, the second rotor fires 180 degrees later.
 - A peripheral port is uncovered by the apex seals, so it stays open for 360 degrees of shaft rotation plus three times its angular width. Narrow ports and little overlap give the smoothest idle. The port's flow is a function of the fraction of the port that is uncovered; `default_wankel_peripheral_port(start, end, max_flow)` ramps linearly to `max_flow`.
 - The `angle` input of `wankel_rotor` is accepted for compatibility but has no effect: the rotor's position always follows the eccentric shaft.
+
+## Two-stroke engines
+
+`add_two_stroke` turns the cylinders of a piston engine into crankcase-scavenged two-strokes. `assets/engines/two_stroke/kart_125.mr` is a complete example.
+
+```
+engine.add_two_stroke(
+    two_stroke(
+        exhaust_port_opens: 92 * units.deg,      // after top dead center
+        transfer_port_opens: 108 * units.deg,
+        power_valve_speed: 7500 * units.rpm,     // below it the exhaust opens later...
+        power_valve_height: 1.6 * units.mm,      // ...by this height
+        crankcase_compression: 1.34,             // crankcase volume at TDC / at BDC
+        scavenging: 0.78,                        // 0: mixes, 1: pushes the burned gas out
+        header_length: 217 * units.mm,           // expansion chamber
+        diffuser_length: 287 * units.mm,
+        baffle_length: 346 * units.mm,
+        stinger_diameter: 21.2 * units.mm
+    )
+)
+```
+
+How two-stroke engines are modeled:
+
+- The engine fires once per revolution: connect every ignition wire at two angles 360 degrees apart.
+- The piston uncovers the exhaust ports, then the transfer ports. The mixture enters the crankcase through a reed valve (`reed_flow_rate`, `reed_stiffness`), is compressed by the underside of the piston and flows to the cylinder.
+- Every cylinder has its own expansion chamber, solved as a one-dimensional compressible flow. The pressure waves returned by the diffuser and the baffle cone shape the torque curve: a longer header or diffuser moves the peak to lower speeds.
+- The intake feeds the crankcase as usual. The cylinder head is still required, for the volume of the combustion chamber, but its camshafts and ports aren't used. The exhaust system only provides the impulse response and the volume of the sound.
+- The sound is the flow out of the pipe. `radiation` goes from dull (0) to bright (1), `silencer_cutoff` is the frequency [Hz] above which a packed silencer absorbs (0: none) and `intake_sound` adds the flow through the reed valve, which carries the lowest notes.
+- The pressure in the crankcase acts on the piston, so the torque includes the pumping work. The indicated mean effective pressure shown for the cylinder doesn't.
+- The pipe needs a short time step. Keep `simulation_frequency` at 20000 or more.
 
 ## Themes
 

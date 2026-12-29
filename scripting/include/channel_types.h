@@ -28,6 +28,7 @@ namespace es_script {
         static const piranha::ChannelType WankelRotorChannel;
         static const piranha::ChannelType WankelPeripheralPortChannel;
         static const piranha::ChannelType ForcedInductionChannel;
+        static const piranha::ChannelType TwoStrokeChannel;
     };
 
     // Only the specializations below are defined; using an unregistered type
@@ -64,6 +65,7 @@ namespace es_script {
     ASSIGN_CHANNEL_TYPE(WankelRotorNode, WankelRotorChannel);
     ASSIGN_CHANNEL_TYPE(WankelPeripheralPortNode, WankelPeripheralPortChannel);
     ASSIGN_CHANNEL_TYPE(ForcedInductionNode, ForcedInductionChannel);
+    ASSIGN_CHANNEL_TYPE(TwoStrokeNode, TwoStrokeChannel);
 
 } /* namespace es_script */
 

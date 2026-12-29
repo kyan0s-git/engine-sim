@@ -4,6 +4,16 @@ All notable changes to this project are documented in this file. Version
 0.2.0 is the first release of this fork; earlier versions were released by
 Ange Yaghi in the [original repository](https://github.com/ange-yaghi/engine-sim).
 
+## [Unreleased]
+
+### Two-stroke engines
+- `add_two_stroke` turns the cylinders of a piston engine into
+  crankcase-scavenged two-strokes: ports uncovered by the piston, reed
+  valve, exhaust power valve and an expansion chamber whose pressure waves
+  are simulated along the pipe. See the scripting guide.
+- New engine: 125 cc two-stroke kart
+  (`assets/engines/two_stroke/kart_125.mr`).
+
 ## [0.6.1] - 2026-11-18
 
 ### Gearbox

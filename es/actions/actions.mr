@@ -246,6 +246,21 @@ public node add_forced_induction {
     _add_forced_induction(forced_induction: forced_induction, engine: this)
 }
 
+private node _add_two_stroke => __engine_sim__add_two_stroke {
+    input two_stroke [two_stroke_channel];
+    input engine [engine];
+}
+
+// Turns every cylinder of the engine into a crankcase-scavenged two-stroke.
+// The engine still needs a cylinder head with camshafts; they are not used.
+public node add_two_stroke {
+    input two_stroke;
+    input this;
+    alias output __out: this;
+
+    _add_two_stroke(two_stroke: two_stroke, engine: this)
+}
+
 private node _add_ignition_module => __engine_sim__add_ignition_module {
     input ignition_module [ignition_module];
     input engine [engine];

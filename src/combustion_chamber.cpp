@@ -8,6 +8,7 @@
 #include "../include/exhaust_system.h"
 #include "../include/cylinder_bank.h"
 #include "../include/engine.h"
+#include "../include/two_stroke.h"
 
 #include <cmath>
 
@@ -164,6 +165,25 @@ void CombustionChamber::initialize(const Parameters &params) {
         exhaustRunnerWidth,
         1.0,
         0.0);
+
+    if (m_twoStroke != nullptr) {
+        TwoStroke::Geometry geometry;
+        geometry.bore = m_head->getCylinderBank()->getBore();
+        geometry.crankThrow = m_piston->getRod()->getCrankshaft()->getThrow();
+        geometry.rodLength = m_piston->getRod()->getLength();
+        geometry.freshMix = intake->getFuelAirMix();
+        if (m_engineering) {
+            geometry.model = GasSystem::Model::Engineering;
+            geometry.fuel = &m_fuel->getDefinition();
+        }
+
+        m_twoStroke->initialize(geometry);
+    }
+}
+
+double CombustionChamber::pistonDepth(double volume) const {
+    return (volume - m_head->getCombustionChamberVolume() + m_piston->getDisplacement())
+        / m_cylinderCrossSectionSurfaceArea;
 }
 
 void CombustionChamber::destroy() {
@@ -592,6 +612,13 @@ void CombustionChamber::onStrokeEnd(bool tdc) {
     m_cycle.strokeWork = m_cycle.workSinceExtreme;
     m_cycle.workSinceExtreme = 0;
 
+    // A two-stroke engine completes a cycle at every BDC. The work of the
+    // piston's underside on the crankcase isn't included.
+    if (m_twoStroke != nullptr) {
+        if (!tdc && m_cycle.strokeCount >= 2) closeCycle();
+        return;
+    }
+
     // A cycle is complete at the BDC that ends the expansion stroke:
     // exhaust (-> TDC), intake (-> BDC), compression (-> firing TDC, the
     // TDC with the higher pressure), expansion (-> BDC)
@@ -615,7 +642,7 @@ void CombustionChamber::closeCycle() {
     metrics.cycleCount = m_lastCycle.cycleCount + 1;
     metrics.firingTdcAngle = tdcAngle;
     metrics.grossWork = s[2].work + s[3].work;
-    metrics.pumpingWork = s[0].work + s[1].work;
+    metrics.pumpingWork = (m_twoStroke != nullptr) ? 0.0 : s[0].work + s[1].work;
     metrics.netWork = metrics.grossWork + metrics.pumpingWork;
     if (sweptVolume > 0) {
         metrics.imepGross = metrics.grossWork / sweptVolume;
@@ -685,10 +712,12 @@ double CombustionChamber::calculateExhaustFlowRate() const {
 }
 
 double CombustionChamber::getIntakeOpening() const {
+    if (m_twoStroke != nullptr) return m_twoStroke->transferPortArea();
     return m_head->intakeValveLift(m_piston->getCylinderIndex());
 }
 
 double CombustionChamber::getExhaustOpening() const {
+    if (m_twoStroke != nullptr) return m_twoStroke->exhaustPortArea();
     return m_head->exhaustValveLift(m_piston->getCylinderIndex());
 }
 
@@ -745,19 +774,32 @@ void CombustionChamber::flow(double dt) {
 
     m_intakeRunnerAndManifold.dissipateExcessVelocity();
 
-    flowParams.k_flow = m_intakeFlowRate;
-    flowParams.crossSectionArea_0 = m_head->getIntakeRunnerCrossSectionArea();
-    flowParams.crossSectionArea_1 = volume / cylinderHeight;
-    flowParams.direction_x = 1.0;
-    flowParams.direction_y = 0.0;
-    flowParams.system_0 = &m_intakeRunnerAndManifold;
-    flowParams.system_1 = &m_system;
-    const double intakeFlow = GasSystem::flow(flowParams);
+    double intakeFlow, exhaustFlow;
+    if (m_twoStroke != nullptr) {
+        intakeFlow = m_twoStroke->process(
+            dt,
+            pistonDepth(volume),
+            std::abs(m_piston->getRod()->getCrankshaft()->m_body.v_theta),
+            &m_intakeRunnerAndManifold,
+            &m_system);
+        exhaustFlow = m_twoStroke->exhaustFlow();
+        m_crankcasePressure = m_twoStroke->crankcasePressure();
+    }
+    else {
+        flowParams.k_flow = m_intakeFlowRate;
+        flowParams.crossSectionArea_0 = m_head->getIntakeRunnerCrossSectionArea();
+        flowParams.crossSectionArea_1 = volume / cylinderHeight;
+        flowParams.direction_x = 1.0;
+        flowParams.direction_y = 0.0;
+        flowParams.system_0 = &m_intakeRunnerAndManifold;
+        flowParams.system_1 = &m_system;
+        intakeFlow = GasSystem::flow(flowParams);
+    }
 
     // Fresh charge inducted (backflow is subtracted)
     {
         const GasSystem::Mix inductedMix = (intakeFlow > 0)
-            ? m_intakeRunnerAndManifold.mix()
+            ? (m_twoStroke != nullptr ? m_twoStroke->crankcase().mix() : m_intakeRunnerAndManifold.mix())
             : m_system.mix();
         m_cycle.fuelInducted += intakeFlow * inductedMix.p_fuel;
         m_cycle.airInducted += airMoles(inductedMix, intakeFlow);
@@ -766,26 +808,28 @@ void CombustionChamber::flow(double dt) {
     m_intakeRunnerAndManifold.dissipateExcessVelocity();
     m_system.dissipateExcessVelocity();
 
-    flowParams.k_flow = m_exhaustFlowRate;
-    flowParams.crossSectionArea_0 = volume / cylinderHeight;
-    flowParams.crossSectionArea_1 = m_head->getExhaustRunnerCrossSectionArea();
-    flowParams.direction_x = 1.0;
-    flowParams.direction_y = 0.0;
-    flowParams.system_0 = &m_system;
-    flowParams.system_1 = &m_exhaustRunnerAndPrimary;
-    const double exhaustFlow = GasSystem::flow(flowParams);
+    if (m_twoStroke == nullptr) {
+        flowParams.k_flow = m_exhaustFlowRate;
+        flowParams.crossSectionArea_0 = volume / cylinderHeight;
+        flowParams.crossSectionArea_1 = m_head->getExhaustRunnerCrossSectionArea();
+        flowParams.direction_x = 1.0;
+        flowParams.direction_y = 0.0;
+        flowParams.system_0 = &m_system;
+        flowParams.system_1 = &m_exhaustRunnerAndPrimary;
+        exhaustFlow = GasSystem::flow(flowParams);
 
-    m_system.dissipateExcessVelocity();
-    m_exhaustRunnerAndPrimary.dissipateExcessVelocity();
+        m_system.dissipateExcessVelocity();
+        m_exhaustRunnerAndPrimary.dissipateExcessVelocity();
 
-    flowParams.k_flow = m_primaryToCollectorFlowRate;
-    flowParams.crossSectionArea_0 = m_head->getExhaustRunnerCrossSectionArea();
-    flowParams.crossSectionArea_1 = exhaust->getCollectorCrossSectionArea();
-    flowParams.direction_x = 1.0;
-    flowParams.direction_y = 0.0;
-    flowParams.system_0 = &m_exhaustRunnerAndPrimary;
-    flowParams.system_1 = exhaust->getSystem();
-    GasSystem::flow(flowParams);
+        flowParams.k_flow = m_primaryToCollectorFlowRate;
+        flowParams.crossSectionArea_0 = m_head->getExhaustRunnerCrossSectionArea();
+        flowParams.crossSectionArea_1 = exhaust->getCollectorCrossSectionArea();
+        flowParams.direction_x = 1.0;
+        flowParams.direction_y = 0.0;
+        flowParams.system_0 = &m_exhaustRunnerAndPrimary;
+        flowParams.system_1 = exhaust->getSystem();
+        GasSystem::flow(flowParams);
+    }
 
     m_intakeRunnerAndManifold.updateVelocity(dt, intake->getVelocityDecay());
     m_system.updateVelocity(dt, 0.5);

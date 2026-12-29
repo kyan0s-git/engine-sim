@@ -8,6 +8,7 @@
 #include "ignition_module_node.h"
 #include "engine_context.h"
 #include "forced_induction_node.h"
+#include "two_stroke_node.h"
 #include "fuel_node.h"
 #include "throttle_nodes.h"
 
@@ -124,6 +125,7 @@ namespace es_script {
 
             m_ignitionModule->generate(engine, &context);
             generateForcedInduction(engine);
+            if (m_twoStroke != nullptr) m_twoStroke->generate(engine);
 
             Function *meanPistonSpeedToTurbulence = engine->addOwnedObject(new Function);
             meanPistonSpeedToTurbulence->initialize(30, 1);
@@ -216,6 +218,10 @@ namespace es_script {
             m_ignitionModule = ignitionModule;
         }
 
+        void addTwoStroke(TwoStrokeNode *twoStroke) {
+            m_twoStroke = twoStroke;
+        }
+
         void addForcedInduction(ForcedInductionNode *forcedInduction) {
             m_forcedInduction = forcedInduction;
         }
@@ -272,6 +278,7 @@ namespace es_script {
         ThrottleNode *m_throttle = nullptr;
         IgnitionModuleNode *m_ignitionModule = nullptr;
         ForcedInductionNode *m_forcedInduction = nullptr;
+        TwoStrokeNode *m_twoStroke = nullptr;
         FuelNode *m_fuel = nullptr;
 
         Engine::Parameters m_parameters;

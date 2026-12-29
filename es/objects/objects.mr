@@ -35,6 +35,7 @@ public node throttle_channel => __engine_sim__throttle_channel { /* void */ }
 public node wankel_rotor_channel => __engine_sim__wankel_rotor_channel { /* void */ }
 public node wankel_peripheral_port_channel => __engine_sim__wankel_peripheral_port_channel { /* void */ }
 public node forced_induction_channel => __engine_sim__forced_induction_channel { /* void */ }
+public node two_stroke_channel => __engine_sim__two_stroke_channel { /* void */ }
 
 private node turbulence_to_flame_speed_ratio_default {
     alias output __out:
@@ -903,6 +904,89 @@ public node ignition_module => __engine_sim__ignition_module {
     input rev_limit [float]: 7000.0 * units.rpm;
     input limiter_duration [float]: 0.5 * units.sec;
     alias output __out [ignition_module_channel];
+}
+
+// Two-stroke engine: ports uncovered by the piston, crankcase scavenging, reed
+// valve and expansion chamber (add it to an engine with add_two_stroke()). The
+// engine fires once per revolution: connect the ignition wire at two angles
+// 360 degrees apart.
+private node _two_stroke => __engine_sim__two_stroke {
+    input exhaust_port_opens [float];
+    input transfer_port_opens [float];
+    input exhaust_port_width [float];
+    input transfer_port_width [float];
+    input port_discharge [float];
+    input crankcase_compression [float];
+    input reed_flow_rate [float];
+    input reed_stiffness [float];
+    input scavenging [float];
+    input power_valve_speed [float];
+    input power_valve_height [float];
+    input radiation [float];
+    input silencer_cutoff [float];
+    input intake_sound [float];
+    input header_diameter [float];
+    input header_length [float];
+    input diffuser_length [float];
+    input belly_diameter [float];
+    input belly_length [float];
+    input baffle_length [float];
+    input stinger_diameter [float];
+    input stinger_length [float];
+    input pipe_wall_temperature [float];
+    alias output __out [two_stroke_channel];
+}
+
+public node two_stroke {
+    input exhaust_port_opens: 82 * units.deg;    // after top dead center
+    input transfer_port_opens: 115 * units.deg;    // after top dead center
+    input exhaust_port_width: 42 * units.mm;
+    input transfer_port_width: 78 * units.mm;    // all transfer ports together
+    input port_discharge: 0.7;
+    input crankcase_compression: 1.4;    // crankcase volume at TDC / at BDC
+    input reed_flow_rate: k_carb(180);    // reed valve fully open
+    input reed_stiffness: 0.05 * units.bar;    // pressure difference that fully opens the reeds
+    input scavenging: 0.75;    // 0: fresh charge mixes with the burned gas, 1: it pushes it out
+    input power_valve_speed: 0 * units.rpm;    // below this speed the exhaust port opens later...
+    input power_valve_height: 0 * units.mm;    // ...by this height
+    input radiation: 0.5;    // sound: 0 dull (flow), 1 bright (change of the flow)
+    input silencer_cutoff: 0;    // sound: frequency [Hz] above which the silencer absorbs, 0: none
+    input intake_sound: 0.0;    // sound: share of the reed valve's flow, brings the lowest notes
+    input header_diameter: 40 * units.mm;    // expansion chamber, from the port to the outlet
+    input header_length: 270 * units.mm;
+    input diffuser_length: 290 * units.mm;
+    input belly_diameter: 112 * units.mm;
+    input belly_length: 90 * units.mm;
+    input baffle_length: 210 * units.mm;
+    input stinger_diameter: 22 * units.mm;
+    input stinger_length: 250 * units.mm;
+    input pipe_wall_temperature: 600 * units.K;
+    alias output __out:
+        _two_stroke(
+            exhaust_port_opens: exhaust_port_opens,
+            transfer_port_opens: transfer_port_opens,
+            exhaust_port_width: exhaust_port_width,
+            transfer_port_width: transfer_port_width,
+            port_discharge: port_discharge,
+            crankcase_compression: crankcase_compression,
+            reed_flow_rate: reed_flow_rate,
+            reed_stiffness: reed_stiffness,
+            scavenging: scavenging,
+            power_valve_speed: power_valve_speed,
+            power_valve_height: power_valve_height,
+            radiation: radiation,
+            silencer_cutoff: silencer_cutoff,
+            intake_sound: intake_sound,
+            header_diameter: header_diameter,
+            header_length: header_length,
+            diffuser_length: diffuser_length,
+            belly_diameter: belly_diameter,
+            belly_length: belly_length,
+            baffle_length: baffle_length,
+            stinger_diameter: stinger_diameter,
+            stinger_length: stinger_length,
+            pipe_wall_temperature: pipe_wall_temperature
+        );
 }
 
 // Turbochargers and superchargers (add one to an engine with
